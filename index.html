@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RustMusic 音乐下载器</title>
+  </head>
+  <body>
+    <div id="app">
+      <!-- 顶部栏：标题 + 下载 / 设置 / 关于 -->
+      <header class="titlebar">
+        <div class="tb-left">
+          <img class="tb-icon" src="/icon.png" alt="" />
+          <span class="tb-title">RustMusic 音乐下载器</span>
+          <span id="tbVersion" class="tb-ver"></span>
+        </div>
+        <div class="tb-actions">
+          <button id="tbDownload" class="tb-btn" title="下载勾选的歌（打开下载窗口；已开着就切到前台）">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M11 3h2v10.2l3.6-3.6 1.4 1.4-6 6-6-6 1.4-1.4L11 13.2V3zM4 19h16v2H4z" fill="currentColor"/></svg>
+          </button>
+          <button id="tbSettings" class="tb-btn" title="设置：并行下载线程数、默认是否带歌词">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 8a4 4 0 100 8 4 4 0 000-8zm9 4l1.8-1.4-1.6-2.8-2.2.8a7.6 7.6 0 00-1.6-1L17 5h-3l-.4 2.5c-.6.2-1.1.5-1.6 1l-2.2-.8-1.6 2.8L10 12l-1.8 1.4 1.6 2.8 2.2-.8c.5.4 1 .7 1.6 1L14 19h3l.4-2.5c.6-.2 1.1-.5 1.6-1l2.2.8 1.6-2.8L21 12z" fill="currentColor"/></svg>
+          </button>
+          <button id="tbAbout" class="tb-btn" title="关于：版本 / 致谢 / 免责声明">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="root">
+        <!-- 搜索行 -->
+        <div class="search-row">
+          <span class="logo-ico" title="音乐下载器：搜歌 -> 勾选 -> 下载（下载目录可在下面改）">♪</span>
+          <input id="kwInput" class="kw-input" placeholder="输入歌名 / 歌手，回车或点「搜索」（如：周杰伦 晴天）" />
+          <button id="btnSearch" class="btn primary">搜索</button>
+          <label class="lbl" for="fmtSelect">格式</label>
+          <select id="fmtSelect" class="combo fmt-combo" disabled title="只下这种后缀的（搜索完成后按搜到的格式列出）">
+            <option>全部格式</option>
+          </select>
+          <label class="chk"><input id="chkShowHidden" type="checkbox" /> 显示未找到直链</label>
+          <button id="btnRetryHidden" class="btn dark sm" disabled title="把没直链 / 只有试听片段的歌再取一次直链">重试隐藏</button>
+          <label class="lbl" for="limitInput">每源条数</label>
+          <input id="limitInput" class="spin" type="number" min="5" max="50" step="5" value="20" title="每个音源最多取多少条（酷我接口的 rn 参数；改了会记住）" />
+        </div>
+
+        <!-- 音源行 -->
+        <div class="source-row">
+          <span class="lbl">音源：</span>
+          <span id="sourceChecks" class="source-checks"></span>
+          <span class="spacer"></span>
+          <span class="lbl">输出目录：</span>
+          <span id="dirLbl" class="dir-lbl"></span>
+          <button id="btnPickDir" class="btn primary sm">选择目录</button>
+        </div>
+
+        <!-- 操作行 -->
+        <div class="action-row">
+          <button id="btnDownloadChecked" class="btn success" title="下载列表里勾选的歌曲（默认不勾选，挑几首再下）；一首都没勾也能点 —— 会打开（空的）下载窗口，可看「历史」">下载勾选</button>
+          <button id="btnDownloadSelected" class="btn dark" disabled title="下载表格里当前选中的行（Ctrl/Shift 可多选）">下载选中行</button>
+          <label class="chk"><input id="chkLyric" type="checkbox" /> 同时下载歌词</label>
+          <span class="spacer"></span>
+          <div class="select-group">
+            <button id="btnCheckAll" class="btn dark sm">全选</button>
+            <button id="btnUncheckAll" class="btn dark sm">全不选</button>
+            <span id="countLbl" class="count-lbl">已选 0 / 0 首 · 合计约 0 B</span>
+          </div>
+        </div>
+
+        <!-- 筛选行 -->
+        <div class="filter-row">
+          <span class="lbl">筛选</span>
+          <input id="filterInput" class="filter-input" placeholder="输入歌名 / 歌手 / 专辑…" title="按歌名 / 歌手 / 专辑过滤；空格分隔多个词（都要命中）；可写 歌手:周杰伦、专辑:xxx、歌名:xxx" />
+          <button id="btnClearFilter" class="btn dark sm">清除筛选</button>
+        </div>
+
+        <!-- 结果表 -->
+        <div class="table-wrap">
+          <table id="songTable" class="song-table">
+            <thead>
+              <tr>
+                <th style="width:40px" data-col="0"><input id="thCheck" type="checkbox" title="全选 / 全不选" /></th>
+                <th style="width:280px;text-align:left" data-col="1">歌名</th>
+                <th style="width:140px;text-align:left" data-col="2">歌手</th>
+                <th style="width:140px;text-align:left" data-col="3">专辑</th>
+                <th style="width:66px" data-col="4">时长</th>
+                <th style="width:66px" data-col="5">格式</th>
+                <th style="width:106px;text-align:right" data-col="6">大小</th>
+                <th style="width:90px" data-col="7">来源</th>
+              </tr>
+            </thead>
+            <tbody id="songBody"></tbody>
+          </table>
+          <div id="tableEmpty" class="table-empty">还没有结果 —— 输入关键词后回车搜索</div>
+        </div>
+
+        <!-- 忙碌进度条 -->
+        <div class="busy-bar"><div id="busyFill" class="busy-fill"></div></div>
+
+        <!-- 状态栏 -->
+        <div class="status-row">
+          <span id="stateLbl" class="state-lbl">就绪</span>
+          <span class="hint-lbl">双击 = 播放（可边下边播）· 右键 = 更多</span>
+        </div>
+      </main>
+
+      <!-- 播放条 -->
+      <footer id="pbar" class="pbar">
+        <div class="pbar-main">
+          <div id="disc" class="disc"><span class="disc-label"></span></div>
+          <div class="info-block">
+            <div id="songLbl" class="song-lbl">双击表格里的一首就能听（没下过的会边下边播）</div>
+            <div id="artistLbl" class="artist-lbl">下几首就有得听了（也可以双击表格里的一首）</div>
+          </div>
+          <div id="seekBar" class="seek-bar" title="点击跳转进度">
+            <div class="seek-track"><div id="seekFill" class="seek-fill"></div></div>
+            <div id="seekHead" class="seek-head"></div>
+            <div id="seekHint" class="seek-hint"></div>
+          </div>
+          <div id="timeLbl" class="time-lbl">0:00 / 0:00</div>
+          <div class="transport">
+            <button id="btnPrev" class="pbtn" title="上一曲">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6h2v12H6zm3 6l9-6v12z" fill="currentColor"/></svg>
+            </button>
+            <button id="btnPlay" class="pbtn play" title="播放 / 暂停"></button>
+            <button id="btnNext" class="pbtn" title="下一曲">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M16 6h2v12h-2zM6 6l9 6-9 6z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <div class="right-group">
+            <button id="btnLoop" class="pbtn txt" title="循环">列表</button>
+            <span id="volLbl" class="vol-lbl">80%</span>
+            <input id="volSld" class="vol-sld" type="range" min="0" max="100" step="1" value="80" title="音量（只影响本播放器，不动系统音量）" />
+            <button id="btnRescan" class="pbtn txt" title="重新扫描输出目录（下完新歌后不用重启）">重扫</button>
+            <button id="btnLyr" class="pbtn txt" title="歌词（点开/收起；与播放列表互斥）">词</button>
+            <button id="btnList" class="pbtn txt" title="播放列表（点开/收起）">列表</button>
+          </div>
+        </div>
+
+        <!-- 播放列表弹层 -->
+        <div id="playlistPop" class="pop playlist-pop hidden"></div>
+
+        <!-- 歌词弹层 -->
+        <div id="lyricPop" class="pop lyric-pop hidden">
+          <div id="lrcStage" class="lrc-stage"></div>
+          <div class="lrc-tools">
+            <button id="lrcPin" class="pill">固定</button>
+          </div>
+          <div class="lrc-viewport">
+            <div id="lrcList" class="lrc-list"></div>
+          </div>
+          <button id="lrcBack" class="pill lrc-back hidden">回到当前句</button>
+          <div id="lrcEmpty" class="lrc-empty hidden">
+            <div class="lrc-empty-text">这首歌没有歌词</div>
+            <button id="btnFetchLyric" class="lrc-fetch-btn">立即下载歌词</button>
+            <div class="lrc-empty-hint">（拿不到这首的行信息时，请到搜索结果里右键「下载歌词」）</div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- 下载窗口（应用内浮动面板） -->
+      <div id="dlPanel" class="dl-panel hidden">
+        <div class="dl-head">
+          <span id="dlTitle">下载</span>
+          <button id="dlClose" class="dl-close" title="关闭">✕</button>
+        </div>
+        <div class="dl-tabs">
+          <button class="dl-tab active">下载</button>
+          <button class="dl-tab">历史</button>
+          <button class="dl-tab">已下载</button>
+        </div>
+        <div id="dlPage0" class="dl-page"></div>
+        <div id="dlPage1" class="dl-page hidden"></div>
+        <div id="dlPage2" class="dl-page hidden"></div>
+      </div>
+
+      <!-- 右键菜单 / 弹窗宿主 -->
+      <div id="ctxMenu" class="ctx-menu hidden"></div>
+      <div id="overlayHost"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
